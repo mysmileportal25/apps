@@ -1,0 +1,24 @@
+{
+  "rooms": [
+    {"key": "gakushu", "name": "学習室", "img": "room_gakushu.jpg"},
+    {"key": "kobetsu", "name": "個別室", "img": "room_kobetsu.jpg"}
+  ],
+  "cards": [
+    {"room": "kobetsu", "name": "ボタン やりたい",        "img": "k1.jpg", "voice": "v/k1.mp3"},
+    {"room": "kobetsu", "name": "はさみ ちょうだい",      "img": "k2.jpg", "voice": "v/k2.mp3"},
+    {"room": "kobetsu", "name": "まめ やりたい",          "img": "k3.jpg", "voice": "v/k3.mp3"},
+    {"room": "kobetsu", "name": "おりがみ ちょうだい",    "img": "k4.jpg", "voice": "v/k4.mp3"},
+    {"room": "kobetsu", "name": "チェーンリング やりたい", "img": "k5.jpg", "voice": "v/k5.mp3"},
+    {"room": "kobetsu", "name": "クレヨン ちょうだい",    "img": "k6.jpg", "voice": "v/k6.mp3"},
+    {"room": "kobetsu", "name": "ひもとおし やりたい",    "img": "k7.jpg", "voice": "v/k7.mp3"},
+    {"room": "kobetsu", "name": "おはし ちょうだい",      "img": "k8.jpg", "voice": "v/k8.mp3"},
+    {"room": "kobetsu", "name": "ビーズ やりたい",        "img": "k9.jpg", "voice": "v/k9.mp3"},
+    {"room": "gakushu", "name": "ひらがな やりたい",          "img": "g1.jpg", "voice": "v/g1.mp3"},
+    {"room": "gakushu", "name": "なすの ぬりえ やりたい",     "img": "g2.jpg", "voice": "v/g2.mp3"},
+    {"room": "gakushu", "name": "すうじの イラスト やりたい", "img": "g3.jpg", "voice": "v/g3.mp3"},
+    {"room": "gakushu", "name": "クレヨン ちょうだい",        "img": "g4.jpg", "voice": "v/g4.mp3"},
+    {"room": "gakushu", "name": "えんぴつ ちょうだい",        "img": "g5.jpg", "voice": "v/g5.mp3"},
+    {"room": "gakushu", "name": "いろえんぴつ ちょうだい",    "img": "g6.jpg", "voice": "v/g6.mp3"},
+    {"room": "gakushu", "name": "かみ ちょうだい",            "emoji": "📄", "voice": "v/g7.mp3"}
+  ]
+}

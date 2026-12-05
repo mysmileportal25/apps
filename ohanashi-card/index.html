@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="おはなしカード">
+<meta name="theme-color" content="#fdf7ec">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>おはなしカード</title>
+<style>
+:root{
+  /* ハッピースマイルのロゴの色 */
+  --bg:#fdf7ec; --ink:#5a3d22; --sub:#9a8068; --line:#f1e2d2; --card:#ffffff;
+  --pink:#f09ca8; --pinkD:#e27a8b; --pinkL:#fde6ea; --mint:#78c09c; --mintL:#e1f3e8; --aqua:#8fcaca;
+  --accent:var(--pinkD); --danger:#d9534f;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic",sans-serif;
+  overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+img{-webkit-user-drag:none;-webkit-touch-callout:none;pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:calc(12px + var(--safe-t)) 18px calc(12px + var(--safe-b))}
+.screen.on{display:flex}
+/* 下のふちに、ロゴの色の細い帯 */
+.screen::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;
+  background:linear-gradient(90deg,var(--pink) 0 33%,var(--mint) 33% 66%,var(--aqua) 66%);opacity:.7;pointer-events:none}
+
+/* ---- 長押しボタン（子どもが押しても反応しにくい） ---- */
+.hold{position:relative;border:1px solid var(--line);background:#fff;border-radius:999px;
+  padding:7px 14px;font-size:14px;color:var(--sub);overflow:hidden;display:inline-flex;align-items:center;gap:6px}
+.hold .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--pinkL);z-index:0}
+.hold.holding .fill{width:100%;transition:width var(--hold-ms,1000ms) linear}
+.hold>span{position:relative;z-index:1}
+.hold small{font-size:10px;opacity:.75}
+
+/* ---- ホーム（へやえらび） ---- */
+#home .top{display:flex;justify-content:space-between;align-items:flex-start;min-height:40px}
+#home .brand{display:flex;flex-direction:column;align-items:center;margin-top:-6px}
+#home .brand img{height:min(19vh,170px)}
+#roomGrid{flex:1;display:grid;gap:28px;padding:8px 3vw 5vh;align-content:center}
+.roomBtn{border:5px solid var(--c);background:var(--b);border-radius:36px;font-size:clamp(32px,5.5vw,58px);font-weight:700;
+  color:var(--ink);box-shadow:0 8px 0 var(--c);min-height:28vh;letter-spacing:.12em;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px 18px 22px}
+.roomBtn img{width:100%;aspect-ratio:2/1;object-fit:cover;border-radius:22px;border:4px solid #fff}
+.roomBtn:active{transform:translateY(5px);box-shadow:0 3px 0 var(--c)}
+
+/* ---- へや（カード） ---- */
+#room .top{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:12px}
+#roomTitle{font-size:20px;color:var(--ink);font-weight:700;display:flex;align-items:center;gap:8px;
+  background:#fff;border-radius:999px;padding:4px 16px 4px 6px;border:2px solid var(--c,var(--line))}
+#roomTitle img{height:34px}
+#cardArea{flex:1;position:relative;margin-bottom:6px}
+#cardGrid{position:absolute;inset:0;display:grid;justify-content:center;align-content:center}
+.card{background:var(--card);border-radius:24px;border:3px solid #f6dde1;
+  display:flex;flex-direction:column;overflow:hidden;padding:0;
+  box-shadow:0 5px 0 #f3d9cf;transition:opacity .2s,transform .12s,border-color .12s}
+.card .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#fbf3e8}
+.card .pic img{width:100%;height:100%;object-fit:contain}
+.card .pic .emo{font-size:var(--emo,80px);line-height:1}
+.card .label{padding:6px 8px 10px;font-weight:700;text-align:center;line-height:1.25;color:var(--ink);
+  font-size:var(--fs,24px);display:flex;align-items:center;justify-content:center;min-height:2.6em;word-break:keep-all;overflow-wrap:anywhere}
+.card.speaking{border-color:var(--pink);transform:scale(1.04);box-shadow:0 0 0 7px var(--pinkL)}
+#cardGrid.busy .card:not(.speaking){opacity:.35}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:20px;text-align:center}
+
+/* ---- 編集ページ ---- */
+#settings{padding:0}
+#settings header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t)) 16px 10px;background:#fff;border-bottom:3px solid var(--pinkL)}
+#settings header img{height:40px}
+#settings header h1{font-size:20px;margin:0;flex:1}
+#setBody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 16px calc(40px + var(--safe-b));-webkit-user-select:text;user-select:text}
+.sec{background:#fff;border-radius:18px;padding:14px 16px;margin:0 auto 16px;max-width:900px;border:1px solid var(--line)}
+.sec h2{font-size:17px;margin:0 0 10px}
+.tabs{display:flex;flex-wrap:wrap;gap:10px;max-width:1100px;margin:0 auto 12px}
+.tab{border:3px solid var(--c);background:#fff;border-radius:999px;padding:10px 20px;font-size:19px;font-weight:700}
+.tab small{font-size:13px;color:var(--sub);font-weight:400}
+.tab.on{background:var(--c);color:#fff}
+.tab.on small{color:#fff}
+.addTab{--c:#e5c9b0;border-style:dashed;color:var(--sub);font-size:16px}
+.roomBar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:1100px;margin:0 auto 14px;background:#fff;border-radius:16px;padding:10px 14px;border:1px solid var(--line)}
+.roomBar label{font-size:14px;color:var(--sub)}
+.roomBar .roomName{flex:1;min-width:180px;width:auto;font-weight:700}
+.editGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;max-width:1100px;margin:0 auto}
+.eCard{position:relative;background:#fff;border-radius:18px;border:2px solid #f6dde1;padding:10px;display:flex;flex-direction:column;gap:6px}
+.eNo{position:absolute;left:8px;top:8px;z-index:2;background:var(--pink);color:#fff;border-radius:999px;min-width:26px;height:26px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.ePic{position:relative;border:none;padding:0;border-radius:12px;overflow:hidden;background:#fbf3e8;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.ePic img{width:100%;height:100%;object-fit:contain}
+.ePic .emo{font-size:72px}
+.ePic .chg{position:absolute;right:6px;bottom:6px;background:rgba(255,255,255,.92);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ink)}
+.eLbl{font-size:12px;color:var(--sub);display:flex;align-items:center}
+.eCard input[type=text]{font-size:19px;font-weight:700;padding:8px 10px}
+.eBtns{display:flex;flex-wrap:wrap;gap:5px}
+.eBtns .btn.sm{padding:7px 8px}
+.eAdd{border:3px dashed var(--pink);background:var(--pinkL);color:var(--pinkD);font-size:20px;font-weight:700;align-items:center;justify-content:center;min-height:260px}
+.eAdd .plus{font-size:56px;line-height:1}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f4ece2}
+.btn{border:1px solid #ead8c6;background:#fff;border-radius:10px;padding:9px 14px;font-size:15px;white-space:nowrap}
+.btn.pri{background:var(--pinkD);border-color:var(--pinkD);color:#fff;font-weight:700}
+.btn.red{color:var(--danger);border-color:#f3c4c4}
+.btn.sm{padding:7px 10px;font-size:14px}
+.btn:disabled{opacity:.35}
+.note{font-size:13px;color:var(--sub);line-height:1.6}
+.note.center{text-align:center;max-width:900px;margin:14px auto}
+.tag{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--mintL);color:#2f7a52;margin-left:6px;font-weight:400}
+.tag.tts{background:#e6f3f3;color:#2f6f75}
+.tag.rec{background:var(--pinkL);color:#b0324a}
+label.f{display:block;font-size:14px;color:var(--sub);margin:12px 0 4px}
+input[type=text],select{width:100%;font-size:20px;padding:10px 12px;border:1.5px solid #e8d6c2;border-radius:10px;background:#fff;font-family:inherit;color:var(--ink)}
+input[type=text]:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px var(--pinkL)}
+input[type=range]{width:100%;accent-color:var(--pinkD)}
+
+/* ---- カード登録（くわしく） ---- */
+#editor{position:fixed;inset:0;background:rgba(90,61,34,.35);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:calc(20px + var(--safe-t)) 12px 40px;z-index:20}
+#editor.on{display:flex}
+.panel{background:#fff;border-radius:22px;width:min(640px,100%);padding:18px 20px;-webkit-user-select:text;user-select:text;border-top:8px solid var(--pink)}
+.panel h2{margin:0 0 8px;font-size:20px}
+#edPhoto{width:100%;height:min(36vh,420px);border-radius:14px;border:2px dashed var(--pink);background:var(--pinkL);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;overflow:hidden;color:var(--pinkD);font-size:18px;font-weight:700}
+#edPhoto img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#edPhoto .emo{font-size:120px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.voiceBox{background:#fbf5ec;border-radius:12px;padding:10px 12px;margin-top:12px}
+.recDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--danger);margin-right:6px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+
+#working{position:fixed;inset:0;z-index:40;background:rgba(253,247,236,.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:20px;font-weight:700;color:var(--ink)}
+#working.on{display:flex}
+#working .spin{width:54px;height:54px;border-radius:50%;border:6px solid var(--pinkL);border-top-color:var(--pinkD);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tag.none{background:#fde4e1;color:#b03a2e}
+.rPic{width:96px;height:48px;border-radius:8px;object-fit:cover;background:#fbf3e8;border:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:50}
+#toast.on{opacity:.92}
+#boot{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-size:18px;color:var(--sub);background:var(--bg);z-index:60}
+#boot img{height:180px}
+</style>
+</head>
+<body>
+<div id="boot"><img src="logo.png" alt="ハッピースマイル">じゅんびちゅう…</div>
+
+<!-- ホーム：へやをえらぶ -->
+<section id="home" class="screen">
+  <div class="top">
+    <div style="width:120px"></div>
+    <div class="brand"><img src="logo.png" alt="ハッピースマイル"></div>
+    <div style="width:120px;text-align:right"><button class="hold" data-hold="openSettings" aria-label="編集（長押し）"><span class="fill"></span><span>✎ 編集 <small>ながおし</small></span></button></div>
+  </div>
+  <div id="roomGrid"></div>
+</section>
+
+<!-- へや：カードをえらぶ -->
+<section id="room" class="screen">
+  <div class="top">
+    <button class="hold" data-hold="goHome" aria-label="もどる（長押し）"><span class="fill"></span><span>◀ もどる <small>ながおし</small></span></button>
+    <div id="roomTitle"><img src="logo-mark.png" alt=""><span id="roomName"></span></div>
+    <div style="width:120px"></div>
+  </div>
+  <div id="cardArea"><div id="cardGrid"></div></div>
+</section>
+
+<!-- せってい（おとな用） -->
+<section id="settings" class="screen">
+  <header>
+    <button class="btn" id="setBack">◀ もどる</button>
+    <img src="logo-mark.png" alt="">
+    <h1 id="setTitle">カードの編集</h1>
+    <button class="btn" id="setOther">⚙ その他の設定</button>
+  </header>
+  <div id="setBody"></div>
+</section>
+
+<!-- カード編集 -->
+<div id="editor"><div class="panel" id="edPanel"></div></div>
+
+<input type="file" id="filePick" accept="image/*" style="display:none">
+<input type="file" id="backupPick" accept="application/json,.json" style="display:none">
+<div id="toast"></div>
+<div id="working"><div class="spin"></div><div id="workingText">声を作っています…</div></div>
+
+<script>
+"use strict";
+/* =========================================================
+   おはなしカード  ― タッチすると声で伝えるカード
+   データはこのiPadの中（IndexedDB）だけに保存します。
+   ========================================================= */
+// ハッピースマイルのロゴの色（ふち／中）
+const COLORS=["#f09ca8","#78c09c","#7cc4c4","#f0a97f","#b59ad6","#e6c454"];
+const BG=["#fde6ea","#e1f3e8","#def1f1","#fde9dc","#eee6f7","#fbf1cc"];
+const HOLD_MS=1000;          // 長押しの長さ
+const AFTER_LOCK_MS=700;     // 話し終わってから次を受け付けるまで
+
+/* ---------- IndexedDB ---------- */
+let db;
+function openDB(){return new Promise((res,rej)=>{
+  const r=indexedDB.open("ohanashi-card",1);
+  r.onupgradeneeded=()=>{const d=r.result;
+    d.createObjectStore("rooms",{keyPath:"id"});
+    const c=d.createObjectStore("cards",{keyPath:"id"}); c.createIndex("room","roomId");
+    d.createObjectStore("meta");};
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});}
+function tx(store,mode="readonly"){return db.transaction(store,mode).objectStore(store);}
+function reqP(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+const getAll=s=>reqP(tx(s).getAll());
+const put=(s,v,k)=>reqP(k===undefined?tx(s,"readwrite").put(v):tx(s,"readwrite").put(v,k));
+const del=(s,k)=>reqP(tx(s,"readwrite").delete(k));
+const getMeta=async(k,d)=>{const v=await reqP(tx("meta").get(k));return v===undefined?d:v;};
+const setMeta=(k,v)=>put("meta",v,k);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- 状態 ---------- */
+let rooms=[], cards=[], settings={};
+let curRoomId=null, setRoomId=null;
+const urlCache=new Map();
+function blobURL(b){if(!b)return null;if(!urlCache.has(b))urlCache.set(b,URL.createObjectURL(b));return urlCache.get(b);}
+async function loadAll(){
+  rooms=(await getAll("rooms")).sort((a,b)=>a.order-b.order);
+  cards=(await getAll("cards")).sort((a,b)=>a.order-b.order);
+}
+const roomCards=id=>cards.filter(c=>c.roomId===id).sort((a,b)=>a.order-b.order);
+
+/* ---------- はじめてのとき：最初のカードを入れる ---------- */
+async function seedIfNeeded(){
+  if(await getMeta("seeded",false))return;
+  const s=await (await fetch("seed/seed.json",{cache:"no-store"})).json();
+  const map={};
+  for(let i=0;i<s.rooms.length;i++){const sr=s.rooms[i];
+    const r={id:uid(),name:sr.name,order:i,img:sr.img?await (await fetch("seed/"+sr.img)).blob():null};map[sr.key]=r.id;await put("rooms",r);}
+  let n=0;
+  for(const c of s.cards){
+    const img=c.img?await (await fetch("seed/"+c.img)).blob():null;
+    const audio=c.voice?await (await fetch("seed/"+c.voice)).blob():null;
+    await put("cards",{id:uid(),roomId:map[c.room],name:c.name,reading:"",img,emoji:c.emoji||"",
+      audio,audioKind:audio?"ai":null,audioFor:c.name,order:n++});
+  }
+  await setMeta("seeded",true);
+}
+
+/* ---------- 画面切りかえ ---------- */
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));}
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200);}
+
+/* ---------- ホーム ---------- */
+function renderHome(){
+  const g=document.getElementById("roomGrid"); g.innerHTML="";
+  const n=rooms.length, cols=n<=2?n:(n<=4?2:3);
+  g.style.gridTemplateColumns=`repeat(${Math.max(cols,1)},1fr)`;
+  rooms.forEach((r,i)=>{
+    const b=document.createElement("button"); b.className="roomBtn";
+    b.style.setProperty("--c",COLORS[i%COLORS.length]); b.style.setProperty("--b",BG[i%BG.length]);
+    b.append(el("span",{text:r.name}));
+    if(r.img)b.append(el("img",{src:blobURL(r.img),alt:""}));
+    else if(n>2)b.style.minHeight=n>4?"18vh":"24vh";
+    b.onclick=()=>openRoom(r.id); g.appendChild(b);
+  });
+  if(!n){g.innerHTML='<div class="empty" style="position:static">へやがありません。<br>右上の「編集」を長押しして、へやを作ってください。</div>';}
+  show("home");
+}
+
+/* ---------- へや（カード） ---------- */
+function openRoom(id){curRoomId=id;renderRoom();show("room");requestAnimationFrame(layoutCards);}
+function renderRoom(){
+  const r=rooms.find(x=>x.id===curRoomId); if(!r)return renderHome();
+  document.getElementById("roomName").textContent=r.name;
+  document.getElementById("roomTitle").style.setProperty("--c",COLORS[rooms.indexOf(r)%COLORS.length]);
+  const g=document.getElementById("cardGrid"); g.innerHTML=""; g.classList.remove("busy");
+  const list=roomCards(r.id);
+  list.forEach(c=>{
+    const b=document.createElement("button"); b.className="card"; b.dataset.id=c.id;
+    const pic=document.createElement("div"); pic.className="pic";
+    if(c.img){const im=document.createElement("img");im.src=blobURL(c.img);im.alt="";pic.appendChild(im);}
+    else{const e=document.createElement("div");e.className="emo";e.textContent=c.emoji||"🖼️";pic.appendChild(e);}
+    const lb=document.createElement("div"); lb.className="label"; lb.textContent=c.name;
+    b.append(pic,lb); b.addEventListener("click",()=>tapCard(c,b)); g.appendChild(b);
+  });
+  const area=document.getElementById("cardArea"); area.querySelector(".empty")?.remove();
+  if(!list.length){const e=document.createElement("div");e.className="empty";e.innerHTML="カードがありません。<br>「編集」からカードを登録してください。";area.appendChild(e);}
+}
+/* スクロールしなくても全部が1画面に入るよう、カードの大きさを自動で決める */
+function layoutCards(){
+  const area=document.getElementById("cardArea"), g=document.getElementById("cardGrid");
+  const n=g.children.length; if(!n)return;
+  const W=area.clientWidth, H=area.clientHeight, gap=Math.max(12,Math.min(W,H)*0.025);
+  const RATIO=1.15;  // カード 横:縦（写真4:3＋文字）
+  let best={w:0,cols:1};
+  for(let cols=1;cols<=n;cols++){
+    const rows=Math.ceil(n/cols);
+    const cw=(W-gap*(cols-1))/cols, ch=(H-gap*(rows-1))/rows;
+    const w=Math.min(cw,ch*RATIO, 420);
+    if(w>best.w+0.5)best={w,cols};
+  }
+  const w=Math.floor(best.w), h=Math.floor(w/RATIO);
+  g.style.gridTemplateColumns=`repeat(${best.cols},${w}px)`;
+  g.style.gridAutoRows=h+"px"; g.style.gap=gap+"px";
+  g.style.setProperty("--fs",Math.max(15,Math.min(34,w*0.085))+"px");
+  g.style.setProperty("--emo",Math.round(w*0.38)+"px");
+}
+addEventListener("resize",()=>{if(document.getElementById("room").classList.contains("on"))layoutCards();});
+
+/* ---------- 声を出す ---------- */
+let busy=false, player=new Audio(), busyTimer=null;
+player.preload="auto";
+function endSpeak(){
+  clearTimeout(busyTimer);
+  const lock=settings.antiRepeat?AFTER_LOCK_MS:0;
+  setTimeout(()=>{busy=false;document.querySelectorAll(".card.speaking").forEach(e=>e.classList.remove("speaking"));
+    document.getElementById("cardGrid").classList.remove("busy");},lock);
+}
+/* 声は1種類だけ（VOICEVOX:春日部つむぎ）。言葉を変えたときは、その場でAIの声を作る */
+const spoken=c=>(((c.reading||"").trim())||(c.name||"").trim());
+function audioFits(c){return !!c.audio && c.audioFor===spoken(c);}
+function speakCard(c,onEnd){
+  player.pause();
+  if(!audioFits(c)){toast("このカードには声がありません（編集で作り直してください）");onEnd&&onEnd();return;}
+  player.onended=onEnd; player.onerror=onEnd;
+  player.src=blobURL(c.audio); player.currentTime=0;
+  const p=player.play(); if(p&&p.catch)p.catch(onEnd);
+}
+const VOICE_SPEAKER=8;   // 春日部つむぎ（はじめのカードと同じ声）
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const voiceCache=new Map();
+async function makeVoice(text){
+  if(voiceCache.has(text))return voiceCache.get(text);
+  // WEB版VOICEVOX（無料）で声を作る。作った声はiPadに保存するので、使うときはネット不要。
+  const url="https://api.tts.quest/v3/voicevox/synthesis?speaker="+VOICE_SPEAKER+"&text="+encodeURIComponent(text);
+  for(let t=0;t<4;t++){
+    const r=await (await fetch(url)).json();
+    if(!r.success){ if(r.retryAfter){working("混んでいるので少し待っています…");await sleep((r.retryAfter+1)*1000);working("声を作っています…");continue;} throw new Error(r.errorMessage||"ng"); }
+    for(let i=0;i<40;i++){
+      const st=await (await fetch(r.audioStatusUrl)).json();
+      if(st.isAudioError)throw new Error("audio");
+      if(st.isAudioReady)break; await sleep(800);
+    }
+    const b=await (await fetch(r.mp3DownloadUrl)).blob();
+    if(!b.size)throw new Error("empty");
+    voiceCache.set(text,b); return b;
+  }
+  throw new Error("busy");
+}
+function working(t){const w=document.getElementById("working");if(t===false){w.classList.remove("on");return;}document.getElementById("workingText").textContent=t;w.classList.add("on");}
+async function withVoice(text){
+  working("声を作っています…");
+  try{return await makeVoice(text);}
+  catch(e){alert("声を作れませんでした。\nインターネットにつながっているか確認して、もう一度ためしてください。\n（言葉は変更していません）");return null;}
+  finally{working(false);}
+}
+function tapCard(c,el){
+  if(busy && settings.antiRepeat)return;   // 話している間は他を押しても反応しない
+  busy=true; el.classList.add("speaking");
+  document.getElementById("cardGrid").classList.add("busy");
+  busyTimer=setTimeout(endSpeak,8000);     // 念のための保険
+  speakCard(c,endSpeak);
+}
+
+/* ---------- 長押し ---------- */
+const holdActions={openSettings:()=>openSettings(),goHome:()=>{renderHome();}};
+document.querySelectorAll("[data-hold]").forEach(b=>{
+  b.style.setProperty("--hold-ms",HOLD_MS+"ms");
+  let t=null;
+  const start=e=>{e.preventDefault();b.classList.add("holding");t=setTimeout(()=>{b.classList.remove("holding");t=null;holdActions[b.dataset.hold]();},HOLD_MS);};
+  const stop=()=>{if(t){clearTimeout(t);t=null;}b.classList.remove("holding");};
+  b.addEventListener("pointerdown",start); ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,stop));
+  b.addEventListener("contextmenu",e=>e.preventDefault());
+});
+
+/* =================== 編集ページ（おとな用） =================== */
+let setView="edit";   // edit=カードの編集 / other=その他の設定
+function openSettings(){setView="edit";if(!rooms.find(r=>r.id===setRoomId))setRoomId=rooms[0]?.id||null;renderSettings();show("settings");}
+document.getElementById("setBack").onclick=()=>{if(setView!=="edit"){setView="edit";renderSettings();}else renderHome();};
+document.getElementById("setOther").onclick=()=>{setView=setView==="edit"?"other":"edit";renderSettings();};
+function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="on")for(const[ev,f]of Object.entries(v))e.addEventListener(ev,f);else if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else e.setAttribute(k,v);}for(const k of kids)if(k!=null)e.append(k);return e;}
+function sec(title,...kids){return el("div",{class:"sec"},el("h2",{text:title}),...kids);}
+function voiceTag(c){
+  return audioFits(c)?el("span",{class:"tag",text:"声OK"}):el("span",{class:"tag none",text:"声なし"});
+}
+const dis=b=>b?{disabled:""}:{};
+
+function renderSettings(){
+  const body=document.getElementById("setBody"); const keep=body.scrollTop; body.innerHTML="";
+  document.getElementById("setOther").textContent=setView==="edit"?"⚙ その他の設定":"✎ カードの編集にもどる";
+  if(setView==="other"){document.getElementById("setTitle").textContent="その他の設定";body.scrollTop=0;return renderOther(body);}
+  document.getElementById("setTitle").textContent="カードの編集";
+
+  /* へやのタブ */
+  const tabs=el("div",{class:"tabs"});
+  rooms.forEach((r,i)=>{
+    tabs.append(el("button",{class:"tab"+(r.id===setRoomId?" on":""),style:`--c:${COLORS[i%COLORS.length]}`,
+      on:{click:()=>{setRoomId=r.id;renderSettings();}}},r.name,el("small",{text:` ${roomCards(r.id).length}枚`})));
+  });
+  tabs.append(el("button",{class:"tab addTab",on:{click:addRoom}},"＋ へやを追加"));
+  body.append(tabs);
+
+  const r=rooms.find(x=>x.id===setRoomId);
+  if(!r){body.append(el("div",{class:"sec"},el("p",{class:"note",text:"へやがありません。「＋ へやを追加」から作ってください。"})));return;}
+  const ri=rooms.indexOf(r);
+
+  /* へやの名前・順番・削除 */
+  const rn=el("input",{type:"text",value:r.name,class:"roomName"});
+  rn.addEventListener("change",async()=>{const v=rn.value.trim();if(!v){rn.value=r.name;return;}r.name=v;await put("rooms",r);await loadAll();renderSettings();toast("へやの名前を変えました");});
+  body.append(el("div",{class:"roomBar"},
+    el("label",{text:"へやの名前"}),rn,
+    r.img?el("img",{class:"rPic",src:blobURL(r.img),alt:""}):null,
+    el("button",{class:"btn sm",on:{click:()=>{photoTarget={room:r};document.getElementById("filePick").click();}}},r.img?"📷 へやの写真を変える":"📷 へやの写真を入れる"),
+    r.img?el("button",{class:"btn sm",on:{click:async()=>{if(!confirm("へやの写真を外しますか？"))return;r.img=null;await put("rooms",r);await loadAll();renderSettings();}}},"写真を外す"):null,
+    el("button",{class:"btn sm",title:"左へ",on:{click:()=>moveRoom(ri,-1)},...dis(ri===0)},"◀ 順番"),
+    el("button",{class:"btn sm",title:"右へ",on:{click:()=>moveRoom(ri,1)},...dis(ri===rooms.length-1)},"順番 ▶"),
+    el("button",{class:"btn sm red",on:{click:()=>deleteRoom(r)}},"このへやを削除")));
+
+  /* カード */
+  const list=roomCards(r.id), grid=el("div",{class:"editGrid"});
+  list.forEach((c,i)=>{
+    const ph=el("button",{class:"ePic",type:"button",title:"写真を変える",on:{click:()=>pickPhotoFor(c)}});
+    if(c.img)ph.append(el("img",{src:blobURL(c.img),alt:""}));else ph.append(el("span",{class:"emo",text:c.emoji||"🖼️"}));
+    ph.append(el("span",{class:"chg",text:"📷 写真を変える"}));
+    const nm=el("input",{type:"text",value:c.name,"aria-label":"話す言葉"});
+    nm.addEventListener("change",()=>saveName(c,nm));
+    nm.addEventListener("keydown",e=>{if(e.key==="Enter")nm.blur();});
+    grid.append(el("div",{class:"eCard"},
+      el("div",{class:"eNo",text:String(i+1)}),ph,
+      el("label",{class:"eLbl"},"話す言葉 ",voiceTag(c)),nm,
+      el("div",{class:"eBtns"},
+        el("button",{class:"btn sm",on:{click:()=>speakCard(c,()=>{})}},"▶ 聞く"),
+        el("button",{class:"btn sm",on:{click:()=>openEditor(c)}},"くわしく"),
+        el("button",{class:"btn sm",title:"前へ",on:{click:()=>moveCard(list,i,-1)},...dis(i===0)},"◀"),
+        el("button",{class:"btn sm",title:"後ろへ",on:{click:()=>moveCard(list,i,1)},...dis(i===list.length-1)},"▶"),
+        el("button",{class:"btn sm red",style:"margin-left:auto",on:{click:()=>deleteCard(c)}},"削除"))));
+  });
+  grid.append(el("button",{class:"eCard eAdd",on:{click:()=>openEditor(null)}},el("span",{class:"plus",text:"＋"}),"カードを追加"));
+  body.append(grid,
+    el("p",{class:"note center",text:"言葉は、入力して枠の外をタップすると保存されます。「◀ ▶」で子どもの画面にならぶ順番（左上から）を変えられます。"+(list.length>12?" ※カードが多いため、子どもの画面では1枚が小さく表示されます。":"")}));
+  body.scrollTop=keep;
+}
+async function saveName(c,inp){
+  const v=inp.value.trim(); if(!v){inp.value=c.name;return toast("言葉を入れてください");}
+  if(v===c.name)return;
+  const audio=await withVoice(v);
+  if(!audio){inp.value=c.name;return;}
+  c.name=v; c.reading=""; c.audio=audio; c.audioKind="ai"; c.audioFor=v;
+  await put("cards",c); await loadAll(); renderSettings(); toast("保存しました");
+}
+let photoTarget=null;
+function pickPhotoFor(c){photoTarget=c;document.getElementById("filePick").click();}
+
+function renderOther(body){
+  const anti=el("input",{type:"checkbox",style:"width:24px;height:24px"}); anti.checked=!!settings.antiRepeat;
+  anti.addEventListener("change",async()=>{settings.antiRepeat=anti.checked;await saveSettings();});
+  body.append(sec("声",
+    el("p",{class:"note",text:"声は、すべて同じAIの声（VOICEVOX:春日部つむぎ）です。言葉を変えたり、カードを追加したりすると、その場でインターネットを使って声を作り、iPadに保存します（使うときはネットがなくても話します）。"}),
+    el("label",{class:"f",style:"display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px"},anti,"れんだ防止（話している間は、ほかのカードを押しても反応しない）")));
+  /* バックアップ */
+  body.append(sec("バックアップ",
+    el("p",{class:"note",text:"カードはこのiPadの中だけに保存されています。iPadの入れかえや、もしものときのために、ときどき「書き出す」でファイルに保存してください（写真と声も入ります）。"}),
+    el("div",{class:"btns"},
+      el("button",{class:"btn",on:{click:exportBackup}},"⬇ 書き出す"),
+      el("button",{class:"btn",on:{click:()=>document.getElementById("backupPick").click()}},"⬆ 読み込む（今のカードと入れかえ）"))));
+  /* 使い方 */
+  const p=el("p",{class:"note"});
+  p.innerHTML="・子どもが別の画面に行かないよう、iPadの<b>アクセスガイド</b>を使うと安心です（設定 → アクセシビリティ → アクセスガイド をオン → このアプリでサイドボタンを3回押す）。<br>"+
+   "・「もどる」と「編集」は、1秒ながおししないと反応しません（子どもが押して遊ばないため）。<br>"+
+   "・1つのへやのカードは12枚くらいまでがおすすめです。多いとカードが小さくなります。<br>"+
+   "・言葉を変えるときは、インターネットにつながった場所で行ってください。<br>"+
+   "・音声：VOICEVOX:春日部つむぎ（WEB版VOICEVOX API を利用）";
+  body.append(sec("使うときのコツ",p));
+}
+
+async function saveSettings(){await setMeta("settings",settings);}
+async function addRoom(){
+  const name=(prompt("新しいへやの名前","")||"").trim(); if(!name)return;
+  const r={id:uid(),name,order:rooms.length}; await put("rooms",r); await loadAll(); setRoomId=r.id; setView="edit"; renderSettings(); toast("へやを追加しました");
+}
+async function moveRoom(i,d){
+  const j=i+d; if(j<0||j>=rooms.length)return;
+  [rooms[i],rooms[j]]=[rooms[j],rooms[i]];
+  for(let k=0;k<rooms.length;k++){rooms[k].order=k;await put("rooms",rooms[k]);}
+  await loadAll(); renderSettings();
+}
+async function deleteRoom(r){
+  const cnt=roomCards(r.id).length;
+  if(!confirm(`「${r.name}」を削除しますか？\n中のカード ${cnt} 枚も消えます。元にはもどせません。`))return;
+  for(const c of roomCards(r.id))await del("cards",c.id);
+  await del("rooms",r.id); await loadAll(); setRoomId=rooms[0]?.id||null; renderSettings(); toast("削除しました");
+}
+async function moveCard(list,i,d){
+  const j=i+d; if(j<0||j>=list.length)return;
+  [list[i],list[j]]=[list[j],list[i]];
+  for(let k=0;k<list.length;k++){list[k].order=k;await put("cards",list[k]);}
+  await loadAll(); renderSettings();
+}
+async function deleteCard(c){
+  if(!confirm(`「${c.name}」のカードを削除しますか？\n元にはもどせません。`))return;
+  await del("cards",c.id); await loadAll(); renderSettings(); toast("削除しました");
+}
+
+/* ---- カードの登録・編集 ---- */
+let ed=null;
+function openEditor(c){
+  ed=c?{...c,isNew:false}:{id:uid(),roomId:setRoomId,name:"",reading:"",img:null,emoji:"",audio:null,audioKind:null,audioFor:"",
+    order:Math.max(-1,...roomCards(setRoomId).map(x=>x.order))+1,isNew:true};
+  drawEditor(); document.getElementById("editor").classList.add("on");
+}
+function closeEditor(){document.getElementById("editor").classList.remove("on");ed=null;}
+function drawEditor(){
+  const p=document.getElementById("edPanel"); p.innerHTML="";
+  const ph=el("button",{id:"edPhoto",type:"button",on:{click:()=>{photoTarget=null;document.getElementById("filePick").click();}}});
+  if(ed.img)ph.append(el("img",{src:blobURL(ed.img),alt:""}));
+  else if(ed.emoji)ph.append(el("div",{class:"emo",text:ed.emoji}),el("div",{text:"タップして写真を入れる"}));
+  else ph.append(el("div",{style:"font-size:48px",text:"📷"}),el("div",{text:"タップして写真をえらぶ"}),
+    el("div",{style:"font-size:13px;font-weight:400",text:"写真をとる／写真ライブラリ（スクショ・保存した画像）／ファイル"}));
+  const nm=el("input",{type:"text",value:ed.name,placeholder:"例：はさみ ちょうだい／ドアを あけて"});
+  nm.addEventListener("input",()=>{ed.name=nm.value;drawVoice();});
+  const rd=el("input",{type:"text",value:ed.reading||"",placeholder:"（なくてもOK）例：のり やりたい"});
+  rd.addEventListener("input",()=>{ed.reading=rd.value;drawVoice();});
+  const vbox=el("div",{class:"voiceBox",id:"vbox"});
+  p.append(el("h2",{text:ed.isNew?"カードを登録":"カードを編集"}),ph,
+    el("label",{class:"f"},"カードの名前（押すと、この言葉を話します）"),nm,
+    el("label",{class:"f"},"読みかた（声が漢字を読みまちがえるときだけ、ひらがなで）"),rd,
+    vbox,
+    el("div",{class:"btns",style:"margin-top:16px;justify-content:flex-end"},
+      el("button",{class:"btn",on:{click:closeEditor}},"やめる"),
+      el("button",{class:"btn pri",on:{click:saveCard}},"保存する")));
+  drawVoice();
+}
+function drawVoice(){
+  const v=document.getElementById("vbox"); if(!v)return; v.innerHTML="";
+  const ok=audioFits({...ed,name:ed.name.trim()});
+  v.append(el("div",{style:"font-size:15px;margin-bottom:6px"},el("b",{text:"声："}),
+    ok?"AIの声ができています":"「保存する」を押すと、AIの声を作ります（ネットが必要）"));
+  v.append(el("div",{class:"btns",style:"margin-top:4px"},
+    el("button",{class:"btn sm",on:{click:previewVoice}},"▶ 聞いてみる")));
+}
+async function previewVoice(){
+  ed.name=ed.name.trim(); const t=spoken(ed); if(!t)return toast("先に言葉を入れてください");
+  if(!audioFits(ed)){const a=await withVoice(t);if(!a)return;ed.audio=a;ed.audioKind="ai";ed.audioFor=t;drawVoice();}
+  speakCard(ed,()=>{});
+}
+document.getElementById("filePick").addEventListener("change",async e=>{
+  const f=e.target.files[0]; e.target.value=""; const tgt=photoTarget; photoTarget=null; if(!f)return;
+  try{
+    const img=await shrinkImage(f);
+    if(tgt&&tgt.room){tgt.room.img=img;await put("rooms",tgt.room);await loadAll();renderSettings();toast("へやの写真を変えました");}
+    else if(tgt){tgt.img=img;await put("cards",tgt);await loadAll();renderSettings();toast("写真を変えました");}
+    else if(ed){ed.img=img;drawEditor();}
+  }catch(err){toast("この画像は読み込めませんでした");}
+});
+/* 写真を小さくして保存（iPadの容量を使いすぎないため） */
+function shrinkImage(file){return new Promise((res,rej)=>{
+  const url=URL.createObjectURL(file), im=new Image();
+  im.onload=()=>{const MAX=1000, s=Math.min(1,MAX/Math.max(im.naturalWidth,im.naturalHeight));
+    const cv=document.createElement("canvas"); cv.width=Math.round(im.naturalWidth*s); cv.height=Math.round(im.naturalHeight*s);
+    const g=cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,cv.width,cv.height); g.drawImage(im,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(url); cv.toBlob(b=>b?res(b):rej(),"image/jpeg",0.85);};
+  im.onerror=()=>{URL.revokeObjectURL(url);rej();}; im.src=url;});}
+async function saveCard(){
+  const name=ed.name.trim();
+  if(!name)return toast("カードの名前を入れてください");
+  if(!ed.img&&!ed.emoji)return toast("写真を入れてください");
+  const c={...ed,name,reading:(ed.reading||"").trim()}; delete c.isNew;
+  if(!audioFits(c)){const t=spoken(c);const a=await withVoice(t);if(!a)return;c.audio=a;c.audioKind="ai";c.audioFor=t;}
+  await put("cards",c); await loadAll(); closeEditor(); renderSettings(); toast("保存しました");
+}
+
+/* ---- バックアップ ---- */
+const b64=b=>new Promise(r=>{if(!b)return r(null);const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b);});
+const unb64=async d=>d?await (await fetch(d)).blob():null;
+async function exportBackup(){
+  const out={app:"ohanashi-card",ver:1,date:new Date().toISOString(),rooms,cards:[]};
+  for(const c of cards)out.cards.push({...c,img:await b64(c.img),audio:await b64(c.audio)});
+  const blob=new Blob([JSON.stringify(out)],{type:"application/json"});
+  const d=new Date(), fn=`おはなしカード_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.json`;
+  const file=new File([blob],fn,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return;}catch(e){if(e.name==="AbortError")return;}}
+  const a=el("a",{href:URL.createObjectURL(blob),download:fn}); document.body.append(a); a.click(); a.remove();
+}
+document.getElementById("backupPick").addEventListener("change",async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f)return;
+  try{
+    const d=JSON.parse(await f.text()); if(d.app!=="ohanashi-card")throw 0;
+    if(!confirm(`バックアップ（${(d.date||"").slice(0,10)}）を読み込みますか？\n今このiPadにあるへやとカードは、すべて入れかわります。`))return;
+    for(const c of cards)await del("cards",c.id); for(const r of rooms)await del("rooms",r.id);
+    for(const r of d.rooms)await put("rooms",r);
+    for(const c of d.cards)await put("cards",{...c,img:await unb64(c.img),audio:await unb64(c.audio)});
+    await loadAll(); setRoomId=null; renderSettings(); toast("読み込みました");
+  }catch(err){toast("このファイルは読み込めませんでした");}
+});
+
+/* ---------- iPadでの誤操作をふせぐ ---------- */
+["gesturestart","gesturechange"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+let lastTouch=0; document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<350&&!e.target.closest("input,select,textarea"))e.preventDefault();lastTouch=n;},{passive:false});
+document.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea,#setBody .note"))e.preventDefault();});
+
+/* ---------- 起動 ---------- */
+(async()=>{
+  try{
+    db=await openDB();
+    await seedIfNeeded();
+    settings=Object.assign({antiRepeat:true},await getMeta("settings",{}));
+    await loadAll();
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    renderHome();
+    document.getElementById("boot").remove();
+  }catch(e){document.getElementById("boot").textContent="うまく起動できませんでした："+e;}
+  if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
